@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AEY Partners</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant:wght@300;400;500&family=Outfit:wght@200;300&display=swap');
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  :root {
+    --bg: #08080a;
+    --text-primary: #d4d4d8;
+    --text-muted: #4a4a50;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: 'Outfit', sans-serif;
+    min-height: 100vh;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  body::before {
+    content: '';
+    position: absolute;
+    width: 700px;
+    height: 700px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(180,185,200,0.018) 0%, transparent 65%);
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .content {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    opacity: 0;
+    animation: fadeIn 2.5s ease forwards;
+    animation-delay: 0.8s;
+  }
+
+  @keyframes fadeIn {
+    to { opacity: 1; }
+  }
+
+  .logo-text {
+    font-family: 'Cormorant', serif;
+    font-size: 1.8rem;
+    font-weight: 300;
+    letter-spacing: 0.5em;
+    text-transform: uppercase;
+    color: var(--text-primary);
+    margin-right: -0.5em;
+  }
+
+  .divider {
+    width: 0px;
+    height: 1px;
+    background: var(--text-muted);
+    margin-top: 16px;
+    animation: expandLine 2s ease forwards;
+    animation-delay: 1.5s;
+  }
+
+  @keyframes expandLine {
+    to { width: 30px; }
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.025'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 10;
+    opacity: 0.4;
+  }
+
+  @media (max-width: 600px) {
+    .logo-text {
+      font-size: 1.2rem;
+      letter-spacing: 0.4em;
+      margin-right: -0.4em;
+    }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="globe"></canvas>
+
+<div class="content">
+  <div class="logo-text">AEY Partners</div>
+  <div class="divider"></div>
+</div>
+
+<script>
+const canvas = document.getElementById('globe');
+const ctx = canvas.getContext('2d');
+
+let width, height, dpr;
+let points = [];
+const NUM_POINTS = 1800;
+const GLOBE_RADIUS_FACTOR = 0.25;
+
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  width = window.innerWidth;
+  height = window.innerHeight;
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+  canvas.style.width = width + 'px';
+  canvas.style.height = height + 'px';
+  ctx.scale(dpr, dpr);
+}
+
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  }
+}
+
+const rng = mulberry32(42);
+
+function generatePoints() {
+  points = [];
+  
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  const baseCount = Math.floor(NUM_POINTS * 0.5);
+  for (let i = 0; i < baseCount; i++) {
+    const y = 1 - (i / (baseCount - 1)) * 2;
+    const radiusAtY = Math.sqrt(1 - y * y);
+    const theta = goldenAngle * i;
+    const jitter = 0.06;
+    points.push({
+      x: Math.cos(theta) * radiusAtY + (rng() - 0.5) * jitter,
+      y: y + (rng() - 0.5) * jitter,
+      z: Math.sin(theta) * radiusAtY + (rng() - 0.5) * jitter,
+      size: rng() * 0.6 + 0.2,
+      drift: rng() * Math.PI * 2
+    });
+  }
+
+  const clusterCount = 12;
+  const pointsPerCluster = Math.floor(NUM_POINTS * 0.3 / clusterCount);
+  for (let c = 0; c < clusterCount; c++) {
+    const cy = (rng() - 0.5) * 2;
+    const cr = Math.sqrt(1 - cy * cy);
+    const cTheta = rng() * Math.PI * 2;
+    const ccx = Math.cos(cTheta) * cr;
+    const cz = Math.sin(cTheta) * cr;
+    const spread = 0.15 + rng() * 0.2;
+
+    for (let i = 0; i < pointsPerCluster; i++) {
+      let px = ccx + (rng() - 0.5) * spread;
+      let py = cy + (rng() - 0.5) * spread;
+      let pz = cz + (rng() - 0.5) * spread;
+      const len = Math.sqrt(px*px + py*py + pz*pz);
+      px /= len; py /= len; pz /= len;
+      points.push({
+        x: px, y: py, z: pz,
+        size: rng() * 0.5 + 0.15,
+        drift: rng() * Math.PI * 2
+      });
+    }
+  }
+
+  const scatterCount = NUM_POINTS - points.length;
+  for (let i = 0; i < scatterCount; i++) {
+    const u = rng() * 2 - 1;
+    const theta = rng() * Math.PI * 2;
+    const r = Math.sqrt(1 - u * u);
+    points.push({
+      x: r * Math.cos(theta),
+      y: u,
+      z: r * Math.sin(theta),
+      size: rng() * 0.4 + 0.1,
+      drift: rng() * Math.PI * 2
+    });
+  }
+}
+
+let rotationY = 0;
+let rotationX = 0.35;
+let time = 0;
+
+function draw() {
+  ctx.clearRect(0, 0, width, height);
+
+  const cx = width / 2;
+  const cy = height / 2;
+  const radius = Math.min(width, height) * GLOBE_RADIUS_FACTOR;
+
+  rotationY += 0.0008;
+  time += 0.006;
+
+  const cosRY = Math.cos(rotationY);
+  const sinRY = Math.sin(rotationY);
+  const cosRX = Math.cos(rotationX);
+  const sinRX = Math.sin(rotationX);
+
+  const projected = points.map(p => {
+    const breathe = 1 + Math.sin(time + p.drift) * 0.008;
+    const px = p.x * breathe;
+    const py = p.y * breathe;
+    const pz = p.z * breathe;
+
+    let x = px * cosRY - pz * sinRY;
+    let z = px * sinRY + pz * cosRY;
+    let y = py;
+
+    let y2 = y * cosRX - z * sinRX;
+    let z2 = y * sinRX + z * cosRX;
+
+    return { sx: cx + x * radius, sy: cy + y2 * radius, z: z2, size: p.size };
+  });
+
+  projected.sort((a, b) => a.z - b.z);
+
+  for (const p of projected) {
+    const depthFactor = (p.z + 1) / 2;
+    const alpha = 0.04 + depthFactor * 0.45;
+    const dotSize = (0.35 + depthFactor * 1.0) * p.size;
+
+    ctx.beginPath();
+    ctx.arc(p.sx, p.sy, dotSize, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(190, 195, 210, ${alpha})`;
+    ctx.fill();
+
+    if (depthFactor > 0.7) {
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, dotSize * 3, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(190, 195, 210, ${(depthFactor - 0.7) * 0.06})`;
+      ctx.fill();
+    }
+  }
+
+  const frontDots = projected.filter(p => p.z > 0.4);
+  const maxDist = 18;
+  const maxDistSq = maxDist * maxDist;
+  const limit = Math.min(frontDots.length, 300);
+  for (let i = 0; i < limit; i++) {
+    for (let j = i + 1; j < limit; j++) {
+      const dx = frontDots[i].sx - frontDots[j].sx;
+      const dy = frontDots[i].sy - frontDots[j].sy;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < maxDistSq) {
+        const d = Math.sqrt(distSq);
+        const lineAlpha = (1 - d / maxDist) * 0.045;
+        ctx.beginPath();
+        ctx.moveTo(frontDots[i].sx, frontDots[i].sy);
+        ctx.lineTo(frontDots[j].sx, frontDots[j].sy);
+        ctx.strokeStyle = `rgba(190, 195, 210, ${lineAlpha})`;
+        ctx.lineWidth = 0.4;
+        ctx.stroke();
+      }
+    }
+  }
+
+  requestAnimationFrame(draw);
+}
+
+window.addEventListener('resize', resize);
+resize();
+generatePoints();
+draw();
+</script>
+
+</body>
+</html>
